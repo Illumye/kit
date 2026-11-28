@@ -262,17 +262,34 @@ def bare(candidate):
     return candidate.strip("'\"").rstrip("/\\")
 
 
-def check_candidates(found):
+def dashes_only(typed):
+    """Whether the word under the cursor is made of dashes alone. Windows
+    PowerShell 5.1 completes such a word itself and never calls a native
+    completer, so the program is not asked: seen in CI for "-" and "--",
+    while "--c" and an empty word reach it, and PowerShell 7 asks for all."""
+    word = typed.split(" ")[-1]
+    return word != "" and set(word) == {"-"}
+
+
+def check_candidates(found, unreachable=None):
+    """unreachable names the lines the shell never hands to the program,
+    which are left out rather than failed."""
     failures = []
     for typed, _, name in PATHS:
+        if unreachable and unreachable(typed):
+            continue
         got = found.get(typed) or []
         if not any(bare(candidate).endswith(name) for candidate in got):
             failures.append(f"{typed!r} offered {got!r}, without {name!r}")
     for typed, name in UNTOUCHED:
+        if unreachable and unreachable(typed):
+            continue
         got = [candidate for candidate in (found.get(typed) or []) if candidate]
         if any(name in candidate for candidate in got):
             failures.append(f"{typed!r} offered {got!r}, which it must not")
     for typed, wanted in INSERTIONS:
+        if unreachable and unreachable(typed):
+            continue
         got = found.get(typed)
         # The candidate replaces the word under the cursor, so the line it
         # leads to is the line minus that word, plus the candidate.
@@ -281,6 +298,8 @@ def check_candidates(found):
         if wanted not in lines:
             failures.append(f"{typed!r} offered {got!r}, which does not give {wanted!r}")
     for typed, offered in OFFERS:
+        if unreachable and unreachable(typed):
+            continue
         got = found.get(typed) or []
         missing = [word for word in offered if not any(word in candidate for candidate in got)]
         if missing:
@@ -314,7 +333,9 @@ def main():
             elif shell == "fish":
                 failures = check_candidates(candidates_fish(env))
             else:
-                failures = check_candidates(candidates_powershell(shell, env))
+                # "powershell" is Windows PowerShell, 5.1 at most; "pwsh" is 7.
+                failures = check_candidates(candidates_powershell(shell, env),
+                                            dashes_only if shell == "powershell" else None)
 
             if failures:
                 status = 1

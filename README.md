@@ -179,6 +179,11 @@ their help beside them, the values of a choice, whether it is an option or an
 argument, file names where a file belongs, and directories alone where only
 one will do. `tool __complete run --r` prints what TAB would offer.
 
+Windows PowerShell 5.1 is the one exception: a word of dashes alone, `-` or
+`--`, it completes by itself without asking the program, so TAB there offers
+nothing. One letter more, `--c`, and the program is asked. PowerShell 7 asks
+for every word.
+
 What no table can know, the keys of a file or the branches of a repository,
 comes from a function of the program's, attached to the variable it fills.
 It runs on TAB with the words before the cursor already stored, so it reads
