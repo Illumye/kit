@@ -83,10 +83,13 @@ jobs:
       # The completion script for PowerShell, run by both of them: Windows
       # PowerShell 5.1 drops an empty argument on its way to a native program,
       # which the script works around, and this is the one place it runs.
+      # The check drives three examples, so all three are built.
       - name: completion in both PowerShells
         shell: cmd
         run: |
-          cl /nologo /std:c11 /W4 /WX /wd4200 /Fe:examples\build.exe examples\build.c || exit /b 1
+          for %%p in (build config tree) do (
+            cl /nologo /std:c11 /W4 /WX /wd4200 /Fe:examples\%%p.exe examples\%%p.c || exit /b 1
+          )
           python tests\check_completion.py powershell pwsh || exit /b 1
 
   # The completion scripts, run by the shells the other jobs lack: zsh and
