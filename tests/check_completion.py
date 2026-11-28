@@ -21,6 +21,7 @@ import os
 import re
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -104,18 +105,29 @@ class Terminal:
         self.marks = 0
         self.run(setup)
 
+    def read(self, wait):
+        """What the shell printed within wait seconds, or None once it has let
+        go of the terminal: Linux reports that as an error, macOS as an empty
+        read."""
+        ready, _, _ = select.select([self.fd], [], [], wait)
+        if not ready:
+            return ""
+        try:
+            data = os.read(self.fd, 65536)
+        except OSError:
+            return None
+        return data.decode(errors="replace").replace("\r", "") if data else None
+
     def read_until(self, pattern):
         text, end = "", time.time() + TIMEOUT
         while time.time() < end:
-            ready, _, _ = select.select([self.fd], [], [], 0.1)
-            if ready:
-                try:
-                    text += os.read(self.fd, 65536).decode(errors="replace").replace("\r", "")
-                except OSError:
-                    break
-                match = re.search(pattern, text, re.M)
-                if match:
-                    return text, match
+            chunk = self.read(0.1)
+            if chunk is None:
+                break
+            text += chunk
+            match = re.search(pattern, text, re.M)
+            if match:
+                return text, match
         return text, None
 
     def run(self, command):
@@ -138,8 +150,26 @@ class Terminal:
         return match.group(1).rstrip(), text[:match.start()]
 
     def close(self):
+        """Types exit and reads until the shell is gone: on macOS a shell
+        restoring or closing its terminal waits until everything it wrote
+        there has been read, so a wait that does not read never ends. Says
+        whether the shell left; one still there at the deadline is hung up on
+        and killed, so that the check fails rather than hangs."""
         os.write(self.fd, b"exit\n")
+        end = time.time() + TIMEOUT
+        while time.time() < end:
+            if os.waitpid(self.pid, os.WNOHANG)[0]:
+                os.close(self.fd)
+                return True
+            if self.read(0.1) is None:
+                time.sleep(0.1)
+        os.close(self.fd)
+        try:
+            os.kill(self.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
         os.waitpid(self.pid, 0)
+        return False
 
 
 def loading(shell):
@@ -178,7 +208,8 @@ def check_interactive(shell, env, home):
         missing = [word for word in offered if word not in shown]
         if missing:
             failures.append(f"{typed!r} did not show {missing}")
-    term.close()
+    if not term.close():
+        failures.append(f"exit did not end the shell within {TIMEOUT} s, so it was killed")
     return failures
 
 
@@ -256,6 +287,10 @@ def check_candidates(found):
 
 
 def main():
+    # Under make and CI the output is a pipe, and Python holds what goes to a
+    # pipe until its buffer fills: line by line, a run that stalls still says
+    # how far it got.
+    sys.stdout.reconfigure(line_buffering=True)
     wanted = sys.argv[1:] or ["bash", "zsh", "fish", "powershell", "pwsh"]
     for name in PROGRAMS:
         if not os.path.exists(program_path(name)):
