@@ -65,10 +65,12 @@ PATHS = [
     ("tree examples/de",               "tree examples/demo/",                 "demo"),
 ]
 
-# Where nothing may be offered, so the line stays as it was: only files start
-# with examples/pe, and tree takes a directory.
+# Where nothing may be offered, so the line stays as it was: only a file
+# starts with examples/demo/ap, and tree takes a directory. The prefix lives in
+# demo because no build writes there: next to the examples themselves, cc -g on
+# macOS leaves peek.dSYM, a directory, beside peek.
 UNTOUCHED = [
-    ("tree examples/pe", "peek"),
+    ("tree examples/demo/ap", "app.conf"),
 ]
 
 # What a line offers, where there is a choice to make. The empty word after
