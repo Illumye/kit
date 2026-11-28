@@ -36,12 +36,17 @@ FUZZ_BIN  := $(patsubst tests/fuzz/%.c,tests/fuzz/run_%,$(FUZZ_SRC))
 FUZZ_CC   ?= clang
 FUZZ_SECS ?= 15
 
+FRAMAC        ?= frama-c
+PROOF_PROVERS ?= alt-ergo,z3
+PROOF_TIMEOUT ?= 40
+PROOF_JOBS    ?= 3
+
 MINGW    ?= x86_64-w64-mingw32-gcc
 WINE     ?= wine
 WIN_BIN  := $(patsubst tests/%.c,tests/win_%.exe,$(TEST_SRC))
 
 .PHONY: all test test-asan test-all examples check-c11 check-namespace check-cxx \
-        check-examples check-completion check-windows fuzz fuzz-build clean
+        check-examples check-completion check-windows fuzz fuzz-build proof clean
 
 all: test
 
@@ -125,6 +130,22 @@ fuzz: $(FUZZ_BIN)
 		$$f $$f.corpus -max_total_time=$(FUZZ_SECS) -print_final_stats=1 \
 		    -rss_limit_mb=2048 || rc=1; \
 	done; exit $$rc
+
+# --- proof ---------------------------------------------------------------------
+# Frama-C/WP proves the contracts in tests/proof against kit.h itself. -wp-fct
+# keeps it to the functions that carry one: the rest of the library is parsed,
+# not proved. Not part of test-all: it needs Frama-C and an SMT solver. WP
+# exits 0 whatever it managed, so check.py reads its report and is the verdict.
+
+PROOF_PATH = kit__path_is_sep,kit_path_basename,kit_path_ext,kit_path_dirname,kit_path_join,kit_path_is_absolute
+
+proof:
+	@mkdir -p tests/proof/.frama-c
+	@rm -f tests/proof/.frama-c/path.json
+	cd tests/proof && $(FRAMAC) path.c -wp -wp-rte -wp-fct $(PROOF_PATH) \
+	    -wp-prover $(PROOF_PROVERS) -wp-timeout $(PROOF_TIMEOUT) -wp-par $(PROOF_JOBS) \
+	    -wp-report-json .frama-c/path.json
+	python3 tests/proof/check.py tests/proof/.frama-c/path.json
 
 # --- Windows -------------------------------------------------------------------
 
@@ -221,3 +242,4 @@ clean:
 	      $(EXAMPLE_BIN) .compile-check.c .cxx-check.cpp
 	rm -rf build
 	rm -rf utest-tmp-*
+	rm -rf tests/proof/.frama-c

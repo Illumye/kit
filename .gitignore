@@ -15,6 +15,9 @@
 /tests/fuzz/run_*
 /tests/fuzz/*.corpus/
 /tests/fuzz/corpus/
+# Proof: WP's cache and report
+/tests/proof/.frama-c/
+
 crash-*
 leak-*
 timeout-*

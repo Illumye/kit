@@ -5639,6 +5639,17 @@ static bool kit__path_is_sep(char c) {
 
 const char *kit_path_basename(const char *path) {
     const char *base = path;
+
+    /*@ loop invariant \base_addr(p) == \base_addr(path);
+        loop invariant \base_addr(base) == \base_addr(path);
+        loop invariant 0 <= base - path <= p - path;
+        loop invariant valid_read_string(p);
+        loop invariant valid_read_string(base);
+        loop invariant strlen(p) == strlen(path) - (p - path);
+        loop assigns p, base;
+        loop variant strlen(p);
+     */
+
     for (const char *p = path; *p; ++p)
         if (kit__path_is_sep(*p) && *(p + 1)) base = p + 1;
     return base;
@@ -5659,6 +5670,12 @@ char *kit_path_dirname(const char *path, char *buf, size_t bufsz) {
     size_t      len  = (size_t)(base - path);
 
     /* Drop the trailing separators, but keep a lone root "/". */
+
+    /*@ loop invariant 0 <= len <= strlen(path);
+        loop assigns len;
+        loop variant len;
+     */
+
     while (len > 1 && kit__path_is_sep(path[len - 1])) len--;
 
     if (len == 0) {
@@ -5675,6 +5692,18 @@ char *kit_path_dirname(const char *path, char *buf, size_t bufsz) {
 
 char *kit_path_join(char *buf, size_t bufsz, const char *a, const char *b) {
     if (bufsz == 0) return buf;
+
+    /* Both inputs are measured before buf is written. tests/proof relies on
+     * this order: the solvers cannot show that a length taken after the
+     * copies still holds. */
+
+    /*@ loop invariant \base_addr(b) == \base_addr(\at(b, Pre));
+        loop invariant 0 <= b - \at(b, Pre) <= strlen(\at(b, Pre));
+        loop invariant valid_read_string(b);
+        loop invariant strlen(b) == strlen(\at(b, Pre)) - (b - \at(b, Pre));
+        loop assigns b;
+        loop variant strlen(b);
+     */
 
     while (kit__path_is_sep(*b)) b++;
 

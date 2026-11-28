@@ -242,6 +242,7 @@ make check-completion # TAB typed into bash and zsh, asked of fish and PowerShel
 make test-all        # all of the above
 make check-windows   # cross-compile with mingw-w64 and run under wine
 make fuzz            # libFuzzer over the parsers, FUZZ_SECS=600 to go deeper
+make proof           # Frama-C/WP proof of the path helpers, for every input
 ```
 
 The suite is 231 tests over seventeen files, and the header compiles warning-free
