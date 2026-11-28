@@ -4402,9 +4402,9 @@ void kit_cli_usage(FILE *fp, const char *program, const KitCliOpt *opts, size_t 
 
             char        short_name = o->short_name;
             const char *long_name  = o->long_name;
-            for (size_t near = d + 1; near < scope.depth; near++) {
-                const KitCliOpt *table = scope.tables[near];
-                size_t           count = scope.counts[near];
+            for (size_t inner = d + 1; inner < scope.depth; inner++) {
+                const KitCliOpt *table = scope.tables[inner];
+                size_t           count = scope.counts[inner];
                 if (short_name && kit__cli_short_in(table, count, short_name))
                     short_name = 0;
                 if (long_name && kit__cli_long_in(table, count, long_name, strlen(long_name)))
