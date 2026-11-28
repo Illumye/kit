@@ -1662,10 +1662,12 @@ const char *kit_path_basename(const char *path);
  * terminating '\0' if there is no extension. No allocation. */
 const char *kit_path_ext(const char *path);
 
-/* Writes the directory component of path into buf[bufsz]. Returns buf. */
+/* Writes the directory component of path into buf[bufsz]. Returns buf. buf
+ * must not overlap path, which is copied into it with memcpy. */
 char *kit_path_dirname(const char *path, char *buf, size_t bufsz);
 
-/* Joins two path components into buf[bufsz]. Returns buf. */
+/* Joins two path components into buf[bufsz]. Returns buf. buf must not
+ * overlap a or b, which are copied into it with memcpy. */
 char *kit_path_join(char *buf, size_t bufsz, const char *a, const char *b);
 
 /* Returns true if path is absolute. */
@@ -5674,16 +5676,17 @@ char *kit_path_dirname(const char *path, char *buf, size_t bufsz) {
 char *kit_path_join(char *buf, size_t bufsz, const char *a, const char *b) {
     if (bufsz == 0) return buf;
 
-    size_t a_len   = strlen(a);
+    while (kit__path_is_sep(*b)) b++;
+
+    size_t a_len = strlen(a);
+    size_t b_len = strlen(b);
+
     size_t written = a_len < bufsz - 1 ? a_len : bufsz - 1;
     memcpy(buf, a, written);
 
-    while (kit__path_is_sep(*b)) b++;
-
-    if (*b && written > 0 && written < bufsz - 1 && !kit__path_is_sep(buf[written - 1]))
+    if (b_len > 0 && written > 0 && written < bufsz - 1 && !kit__path_is_sep(buf[written - 1]))
         buf[written++] = KIT_PATH_SEP;
 
-    size_t b_len = strlen(b);
     size_t avail = bufsz - 1 - written;
     size_t n     = b_len < avail ? b_len : avail;
     memcpy(buf + written, b, n);
