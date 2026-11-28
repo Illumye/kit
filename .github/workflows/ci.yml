@@ -11,9 +11,13 @@ on:
     paths-ignore: ['**.md', LICENSE]
   workflow_dispatch:
 
+# Each job stops at a few times its usual length rather than the six hours
+# GitHub allows, so a hang costs minutes of the shared queue. Only the
+# emulated architectures need more than a quarter of an hour.
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +41,7 @@ jobs:
   # through a different feature macro. Neither had ever been compiled.
   macos:
     runs-on: macos-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
@@ -49,6 +54,7 @@ jobs:
   # are built directly.
   windows-msvc:
     runs-on: windows-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
@@ -89,6 +95,7 @@ jobs:
   # through their own completion commands.
   completion:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
@@ -106,6 +113,7 @@ jobs:
   # which is 24 there and 16 on x86-64, where the mistake is invisible.
   cross-architecture:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
@@ -127,6 +135,7 @@ jobs:
   # is clean. Long runs are a manual make FUZZ_SECS=600 fuzz.
   fuzz:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
@@ -138,6 +147,7 @@ jobs:
   # Windows machine, but it catches what never compiling at all cannot.
   windows-cross:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v7
